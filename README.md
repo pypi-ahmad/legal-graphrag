@@ -1,85 +1,129 @@
-# Legal Document GraphRAG (SCOTUS + EUR-Lex) — Zero-to-Hero Tutorial Project
+# Legal Document GraphRAG (SCOTUS + EUR-Lex)
 
-Production-quality, tutorial-first Legal GraphRAG project built on **real Hugging Face legal data**:
-- Dataset: `coastalcph/lex_glue`
-- Subsets: `scotus` and `eurlex`
-- Embeddings: `qwen3-embedding:4b` (Ollama)
-- Generator: `granite4.1:8b` (Ollama)
-- LLM Judge: `granite4.1:8b` (Ollama)
+Production-grade, tutorial-first Legal GraphRAG project built on real legal corpora from Hugging Face (`coastalcph/lex_glue`), with dense/sparse/graph/agentic/multimodal retrieval and reproducible evaluation.
 
-This repository is intentionally structured as a **mini-book**:
-1. Start with data and legal-domain understanding.
-2. Build a dense baseline.
-3. Add graph-aware local/global retrieval.
-4. Add an agentic layer and full evaluation.
-5. Add multimodal + OCR + vision retrieval extensions.
-6. (Optional advanced stage) add adapter fine-tuning with Unsloth + PEFT + TRL.
+- Dataset subsets: `scotus`, `eurlex`
+- Embedding model: `qwen3-embedding:4b` (Ollama)
+- Generator model: `granite4.1:8b` (Ollama)
+- Judge model: `granite4.1:8b` (Ollama)
+- OCR model: `glm-ocr:latest` (Ollama CLI path)
+- Vision model: `qwen3.5:4b` (Ollama)
 
-## Current Status (Important)
+## Table of Contents
 
-This project was executed end-to-end locally on **June 21, 2026**.
+- [1. What This Project Implements](#1-what-this-project-implements)
+- [2. Run Status and Ground Truth Policy](#2-run-status-and-ground-truth-policy)
+- [3. Repository Map](#3-repository-map)
+- [4. Environment and Setup](#4-environment-and-setup)
+- [5. Exact Execution Workflows](#5-exact-execution-workflows)
+- [6. Real Results Snapshot](#6-real-results-snapshot)
+- [7. Practical Interpretation](#7-practical-interpretation)
+- [8. Documentation Handbook and Tutorials](#8-documentation-handbook-and-tutorials)
+- [9. Primary External References](#9-primary-external-references)
 
-Completed artifacts include:
-- Core evaluation outputs in `artifacts/eval_results/summary.json` and per-system retrieval/generation reports
-- Multimodal outputs in `artifacts/eval_results/multimodal_summary.json` and CRAG traces
-- Adapter outputs in `artifacts/finetune/adapter_qwen3_legal/training_manifest.json` and `artifacts/eval_results/summary_hf_adapter_vs_base.json`
-- Executed tutorial notebooks: `notebooks/*.executed.ipynb`
-- Generated figures in `figures/`
+## 1. What This Project Implements
 
-## Why This Project Exists
+This repository contains a full legal-research RAG stack with additive advanced stages:
 
-Naive RAG (vector search + LLM) is often insufficient for legal corpora because legal QA needs:
-- exact legal references,
-- cross-document relational reasoning,
-- high groundedness with low hallucination risk.
+1. Naive dense RAG baseline
+2. Hybrid RAG (dense + BM25 sparse fusion)
+3. GraphRAG
+   - Local graph expansion (`LocalGraphRetriever`)
+   - Global community-summary search (`GlobalGraphRetriever`)
+4. Agentic GraphRAG (LangGraph state machine with routing + corrective fallback)
+5. Multimodal RAG over legal tables/diagrams + text
+6. OCR-enhanced multimodal retrieval (`ollama run glm-ocr`)
+7. Vision-enhanced multimodal retrieval (`qwen3.5:4b`)
+8. CRAG controller for multimodal retrieval quality grading and correction
+9. Optional legal-domain adapter stage with Unsloth + PEFT + TRL
 
-GraphRAG addresses this by combining semantic retrieval with a legal entity graph and community-level summaries.
+Core code entry points:
 
-## What You Build
+- Retrieval: `src/retriever.py`
+- Graph build: `src/graph_builder.py`
+- Agentic flow: `src/agent.py`
+- Multimodal stack: `src/multimodal_*.py`
+- Evaluation: `src/evaluator.py`, `src/multimodal_evaluator.py`
+- Full orchestration: `scripts/run_full_strict.py`
 
-### Core capabilities
-- Real legal corpus ingestion (`scotus`, `eurlex`)
-- Chunking and dense indexing (FAISS)
-- Knowledge graph construction from extracted legal entities
-- Graph-aware local retrieval (neighborhood expansion)
-- Graph-aware global retrieval (community-summary matching)
-- Agentic routing/fallback flow (LangGraph)
-- Retrieval + generation evaluation with both automated metrics and LLM judge
+## 2. Run Status and Ground Truth Policy
 
-### Tutorial notebooks
-1. `notebooks/01_setup_and_eda.ipynb`
-2. `notebooks/02_naive_rag.ipynb`
-3. `notebooks/03_graphrag_local_global.ipynb`
-4. `notebooks/04_agentic_graphrag_evaluation.ipynb`
-5. `notebooks/05_multimodal_rag_legal.ipynb`
-6. `notebooks/06_multimodal_ocr_vision_rag.ipynb`
-7. `notebooks/07_unsloth_peft_trl_legal_domain_adaptation.ipynb` (optional advanced stage)
+### Ground truth used in this documentation
 
-## Environment Requirements
+All metric claims in this README are sourced from artifact JSON files in `artifacts/eval_results/`:
 
-- Ubuntu (local execution)
+- `summary.json` (core retrieval + generation)
+- `multimodal_summary.json` (multimodal retrieval + generation + RAG)
+- `summary_hf_adapter_vs_base.json` (HF base vs adapter)
+
+### Strict full-run status
+
+Latest strict orchestrator manifest:
+
+- `artifacts/run_manifests/full_strict_run_20260621T215113Z.json`
+- Status: `failed`
+- Failure: retry exhaustion at `notebook::07_unsloth_peft_trl_legal_domain_adaptation.ipynb`
+
+Stages that did succeed in that strict run:
+
+- `pipeline::core`
+- `pipeline::multimodal`
+- `pipeline::train_adapter`
+- `pipeline::evaluate_adapter`
+- Notebooks `01` to `06`
+
+Important caveat:
+
+- `notebooks/07_unsloth_peft_trl_legal_domain_adaptation.executed.ipynb` exists and contains executed output from a later standalone notebook execution path (outside the failed strict manifest attempt).
+
+## 3. Repository Map
+
+```text
+legal-graphrag/
+├── README.md
+├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── HANDBOOK.md
+│   └── tutorials/
+│       ├── 01_setup_and_eda.md
+│       ├── 02_naive_rag.md
+│       ├── 03_graphrag_local_global.md
+│       ├── 04_agentic_graphrag_evaluation.md
+│       ├── 05_multimodal_rag_legal.md
+│       ├── 06_multimodal_ocr_vision_rag.md
+│       └── 07_unsloth_peft_trl_legal_domain_adaptation.md
+├── src/
+├── scripts/
+├── notebooks/
+├── artifacts/
+└── figures/
+```
+
+## 4. Environment and Setup
+
+### Requirements
+
+- Ubuntu local environment
 - Python `3.12.10`
 - `uv`
-- Ollama
+- Ollama daemon running locally
 
-### Install and setup
+### Install
 
 ```bash
 cd /home/ahmad/AI/legal-graphrag
-
-# Python environment (inside project folder)
 uv venv --python 3.12.10
 source .venv/bin/activate
 uv sync
 ```
 
-Optional advanced dependencies (only for Notebook 07 and adapter scripts):
+Optional finetuning extras (only for optional adapter stage):
 
 ```bash
 uv sync --extra finetune
 ```
 
-### Pull required Ollama models
+### Pull models
 
 ```bash
 ollama pull qwen3-embedding:4b
@@ -88,356 +132,150 @@ ollama pull glm-ocr:latest
 ollama pull qwen3.5:4b
 ```
 
-## Quick Run (Script Path)
+## 5. Exact Execution Workflows
+
+### A) Core pipeline
 
 ```bash
 source .venv/bin/activate
 python scripts/run_pipeline.py
 ```
 
-Full strict clean rerun (core + multimodal + optional adapter + all notebooks):
+Pipeline stages implemented in `scripts/run_pipeline.py`:
+
+1. Ingest and chunk legal corpus
+2. Build/load FAISS index
+3. Build/load knowledge graph + community summaries
+4. Build evaluation set
+5. Retrieval evaluation
+6. Generation + judge evaluation
+7. Save `summary.json`
+
+### B) Multimodal pipeline
+
+```bash
+source .venv/bin/activate
+python scripts/run_multimodal_pipeline.py \
+  --judge-model granite4.1:8b \
+  --ocr-model glm-ocr:latest \
+  --vision-model qwen3.5:4b
+```
+
+Multimodal stages in `scripts/run_multimodal_pipeline.py`:
+
+1. Build multimodal assets (tables + diagrams)
+2. Build base records + OCR records + vision records
+3. Build multimodal indices/retrievers
+4. Build multimodal eval queries
+5. Evaluate retrieval
+6. Evaluate generation + judge + RAG metrics
+7. Save `multimodal_summary.json`
+
+### C) Optional adapter training/evaluation
+
+```bash
+source .venv/bin/activate
+python scripts/train_legal_adapter.py \
+  --output-dir artifacts/finetune/adapter_qwen3_legal
+
+python scripts/evaluate_legal_adapter.py \
+  --adapter-dir artifacts/finetune/adapter_qwen3_legal
+```
+
+### D) Strict orchestrated run
 
 ```bash
 source .venv/bin/activate
 python scripts/run_full_strict.py
 ```
 
-This command enables strict runtime mode (`LEGAL_GRAPHRAG_STRICT_RUNTIME=1`) so
-runtime fallbacks are disabled and each stage retries until it succeeds.
+The strict orchestrator (`scripts/run_full_strict.py`) applies per-stage retry and manifests every stage result in `artifacts/run_manifests/`.
 
-Optional generation systems:
+## 6. Real Results Snapshot
 
-```bash
-python scripts/run_pipeline.py --generation-systems hybrid graph_local graph_global agentic
-```
-
-## Tutorial Run (Notebook Path)
-
-```bash
-source .venv/bin/activate
-jupyter notebook notebooks/
-```
-
-Run in order: `01 -> 02 -> 03 -> 04`.
-For multimodal extension: `05 -> 06`.
-Optional advanced stage: `07`.
-
-## Repository Layout
-
-```text
-legal-graphrag/
-├── README.md
-├── pyproject.toml
-├── .python-version
-├── src/
-│   ├── config.py
-│   ├── ingest.py
-│   ├── embeddings.py
-│   ├── graph_builder.py
-│   ├── retriever.py
-│   ├── generator.py
-│   ├── agent.py
-│   ├── evaluator.py
-│   ├── runtime.py
-│   ├── multimodal_builder.py
-│   ├── multimodal_index.py
-│   ├── multimodal_retriever.py
-│   ├── multimodal_crag.py
-│   ├── multimodal_evaluator.py
-│   ├── multimodal_ocr.py
-│   ├── multimodal_vision.py
-│   ├── multimodal_asset_images.py
-│   ├── finetune_data.py
-│   ├── finetune_trainer.py
-│   └── finetune_inference.py
-├── scripts/
-│   ├── build_eval_set.py
-│   ├── build_multimodal_eval_set.py
-│   ├── run_multimodal_pipeline.py
-│   ├── run_pipeline.py
-│   ├── run_full_strict.py
-│   ├── train_legal_adapter.py
-│   ├── evaluate_legal_adapter.py
-│   └── smoke_test.py
-├── notebooks/
-│   ├── 01_setup_and_eda.ipynb
-│   ├── 02_naive_rag.ipynb
-│   ├── 03_graphrag_local_global.ipynb
-│   ├── 04_agentic_graphrag_evaluation.ipynb
-│   ├── 05_multimodal_rag_legal.ipynb
-│   ├── 06_multimodal_ocr_vision_rag.ipynb
-│   └── 07_unsloth_peft_trl_legal_domain_adaptation.ipynb
-├── docs/
-│   └── ARCHITECTURE.md
-├── artifacts/
-│   ├── documents.json
-│   ├── chunks.pkl
-│   ├── faiss_index/
-│   ├── graph/
-│   └── eval_results/
-└── figures/
-```
-
-## Architecture Summary
-
-### 1) Ingestion + Chunking
-- Load SCOTUS and EUR-Lex from `lex_glue`
-- Clean and normalize text
-- Chunk documents for retrieval
-
-### 2) Dense Retrieval Baseline
-- Embed chunks with `qwen3-embedding:4b`
-- Build FAISS index (`IndexFlatIP`)
-- Dense retriever for semantic similarity
-
-### 3) GraphRAG Layer
-- Extract legal entities using `granite4.1:8b`
-- Build heterogeneous doc-entity graph
-- Detect communities and summarize them
-- Local search: dense seeds + graph neighborhood expansion
-- Global search: query-to-community summary retrieval
-
-### 4) Agentic Layer
-LangGraph state machine with route selection + corrective fallback:
-- route scope (local/global)
-- dense retrieval and grading
-- graph expansion fallback
-- generation from final context
-
-### 5) Optional Advanced Stage (Unsloth + PEFT + TRL)
-- Build continuation-style legal SFT dataset from real chunk text
-- Train LoRA adapter on a small Qwen3 HF model
-- Compare HF base vs adapter under the same hybrid retrieval contexts
-- Evaluate with the same generation, judge, and RAG metrics
-
-## Evaluation Methodology
-
-### Retrieval metrics
-- Precision@K
-- Recall@K
-- F1@K
-- MRR
-- NDCG@K
-
-### Generation metrics
-- Exact Match (EM)
-- BLEU
-- ROUGE-1 / ROUGE-2 / ROUGE-L
-- METEOR
-- BERTScore
-
-### LLM-as-a-Judge (`granite4.1:8b`)
-- correctness
-- relevance
-- completeness
-- groundedness
-- hallucination risk
-
-## Design Decisions and Tradeoffs
-
-### Real legal data only
-- **Chosen:** `lex_glue` SCOTUS + EUR-Lex
-- **Why:** avoids synthetic shortcuts and reflects mixed legal-system realities
-- **Tradeoff:** heavier preprocessing/runtime than toy datasets
-
-### Exact FAISS baseline
-- **Chosen:** `IndexFlatIP` over normalized vectors
-- **Why:** deterministic and transparent at tutorial scale
-- **Tradeoff:** not optimal for very large corpora where ANN indices are faster
-
-### Entity-based graph
-- **Chosen:** doc-entity + entity co-occurrence graph
-- **Why:** captures legal relational structure beyond lexical overlap
-- **Tradeoff:** extra LLM extraction stage increases build cost
-
-### Dual GraphRAG search modes
-- **Chosen:** both local and global retrieval
-- **Why:** local handles focused legal questions; global handles synthesis questions
-- **Tradeoff:** routing complexity and additional retrieval logic
-
-### Agentic control flow
-- **Chosen:** LangGraph agent with corrective fallback
-- **Why:** avoids static retriever assumptions per query
-- **Tradeoff:** more moving parts and extra inference calls
-
-## Execution Results
-
-### Retrieval benchmark table
+### 6.1 Core retrieval (`artifacts/eval_results/summary.json`, n=17)
 
 | System | Precision@K | Recall@K | F1@K | MRR | NDCG@K |
 |---|---:|---:|---:|---:|---:|
-| Dense | 0.0471 | 0.0193 | 0.0265 | 0.0657 | 0.0363 |
-| BM25 | 0.1647 | 0.0547 | 0.0769 | 0.2765 | 0.1613 |
-| Hybrid | 0.0824 | 0.0293 | 0.0417 | 0.0775 | 0.0594 |
-| Graph Local | 0.0471 | 0.0193 | 0.0265 | 0.0657 | 0.0363 |
-| Graph Global | 0.0353 | 0.0150 | 0.0199 | 0.0706 | 0.0329 |
+| dense | 0.2588 | 0.0991 | 0.1373 | 0.3873 | 0.2613 |
+| bm25 | 0.1647 | 0.0547 | 0.0769 | 0.2765 | 0.1613 |
+| hybrid | 0.2706 | 0.1015 | 0.1412 | 0.3480 | 0.2568 |
+| graph_local | 0.2588 | 0.0991 | 0.1373 | 0.3873 | 0.2613 |
+| graph_global | 0.2000 | 0.0895 | 0.1191 | 0.4050 | 0.2138 |
 
-### Generation benchmark table
+### 6.2 Core generation + judge (`summary.json`, n=17)
 
-| System | EM | BLEU | ROUGE-1 | ROUGE-2 | ROUGE-L | METEOR | BERTScore F1 |
+| System | EM | BLEU | ROUGE-L | METEOR | BERTScore F1 | Judge Correctness | Judge Groundedness | Hallucination Risk |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| hybrid | 0.0000 | 0.0095 | 0.1086 | 0.1315 | 0.6983 | 0.8588 | 0.8471 | 0.3059 |
+| agentic | 0.0000 | 0.0092 | 0.1035 | 0.1304 | 0.6882 | 0.9412 | 0.8941 | 0.2353 |
+
+Additional generation reports are also available for `graph_local` and `graph_global` in:
+
+- `generation_graph_local.json`
+- `generation_graph_global.json`
+
+### 6.3 Multimodal retrieval (`multimodal_summary.json`, n=23)
+
+Top retrieval systems by NDCG@K:
+
+| System | NDCG@K | MRR |
+|---|---:|---:|
+| multimodal_dense | 0.1406 | 0.2167 |
+| multimodal_ocr_crag | 0.1368 | 0.2007 |
+| multimodal_hybrid | 0.1351 | 0.1862 |
+| multimodal_vision_hybrid | 0.1351 | 0.1862 |
+
+### 6.4 Multimodal generation + RAG (`multimodal_summary.json`, n=23)
+
+| System | ROUGE-L | BERTScore F1 | Judge Correctness | Faithfulness | Context Precision | Context Recall | Answer Relevancy |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Hybrid | 0.0000 | 0.0023 | 0.0334 | 0.0053 | 0.0235 | 0.0196 | 0.6312 |
-| Agentic | 0.0000 | 0.0005 | 0.0302 | 0.0022 | 0.0220 | 0.0171 | 0.6307 |
+| multimodal_hybrid | 0.1221 | 0.7054 | 0.9739 | 0.4961 | 0.1664 | 0.4643 | 0.1376 |
+| multimodal_crag | 0.1361 | 0.7126 | 0.9217 | 0.4918 | 0.1664 | 0.4643 | 0.1365 |
+| multimodal_ocr_hybrid | 0.1142 | 0.7011 | 0.9739 | 0.5015 | 0.1613 | 0.4292 | 0.1407 |
+| multimodal_vision_hybrid | 0.1107 | 0.7006 | 0.9826 | 0.5697 | 0.1276 | 0.4445 | 0.1434 |
 
-### Judge score table
+### 6.5 Optional adapter stage (`summary_hf_adapter_vs_base.json`, n=17)
 
-| System | Correctness | Relevance | Completeness | Groundedness | Hallucination Risk |
-|---|---:|---:|---:|---:|---:|
-| Hybrid | 0.5412 | 0.5412 | 0.5412 | 0.5412 | 0.6471 |
-| Agentic | 0.6000 | 0.5529 | 0.5529 | 0.5529 | 0.6471 |
+| System | ROUGE-L | BERTScore F1 | Judge Correctness | Faithfulness | Answer Relevancy | Mean Latency (s) |
+|---|---:|---:|---:|---:|---:|---:|
+| hf_base_legal | 0.0997 | 0.6904 | 0.6941 | 0.4838 | 0.1152 | 16.3416 |
+| hf_adapter_legal | 0.1022 | 0.6827 | 0.6824 | 0.4992 | 0.1165 | 27.2051 |
 
-### Figures / screenshots
+## 7. Practical Interpretation
 
-- `figures/01_eda_overview.png` (generated)
-- `figures/01_chunk_length_distribution.png` (generated)
-- `figures/03_graph_overview.png` (generated)
-- `figures/04_retrieval_comparison.png` (generated)
-- `figures/04_generation_comparison.png` (generated)
+1. Hybrid retrieval gives the highest F1@K in the core setup.
+2. Dense and graph-local tie on NDCG@K in this run.
+3. Graph-global shows highest MRR but lower NDCG than dense/hybrid.
+4. Agentic routing improves judge correctness and lowers hallucination risk relative to hybrid generation.
+5. In multimodal runs, OCR and vision augmentations improve different parts of the quality profile (faithfulness and judge dimensions vary by system).
+6. Adapter integration is technically successful, but this run shows quality near parity with higher latency for adapter inference.
 
-## Reproducibility Notes
+## 8. Documentation Handbook and Tutorials
 
-- Seeded pipeline config (`seed=42`)
-- Fixed Python version (`3.12.10`)
-- `uv`-managed environment and dependencies
-- Local model execution via Ollama
-- Script + notebook paths available for full reruns
+- Master handbook: `docs/HANDBOOK.md`
+- Chapter tutorials:
+  - `docs/tutorials/01_setup_and_eda.md`
+  - `docs/tutorials/02_naive_rag.md`
+  - `docs/tutorials/03_graphrag_local_global.md`
+  - `docs/tutorials/04_agentic_graphrag_evaluation.md`
+  - `docs/tutorials/05_multimodal_rag_legal.md`
+  - `docs/tutorials/06_multimodal_ocr_vision_rag.md`
+  - `docs/tutorials/07_unsloth_peft_trl_legal_domain_adaptation.md`
 
-## Post-Run Notes
+PDF bundle:
 
-1. BM25 is the strongest retrieval baseline in this execution run.
-2. Agentic generation improves judge correctness slightly over hybrid generation.
-3. Dense and graph retrieval quality degraded under unstable embedding runtime; stabilize embeddings before further tuning.
+- `docs/documentation.pdf`
 
-## Multimodal Addendum (New, Additive)
+## 9. Primary External References
 
-The project now includes an additive multimodal legal RAG stage that does not
-replace existing dense/graph/agentic stages.
+Official sources used for definitions and implementation alignment:
 
-### New multimodal components
-
-- `src/multimodal_builder.py`
-  - Builds corpus-derived assets (tables/charts/relationship diagram)
-  - Produces retrievable multimodal records
-- `src/multimodal_index.py`
-  - Builds/loads multimodal FAISS index
-- `src/multimodal_retriever.py`
-  - Multimodal dense, sparse, hybrid retrieval
-- `src/multimodal_crag.py`
-  - Corrective RAG controller with quality grading and fallback routing
-- `src/multimodal_evaluator.py`
-  - Retrieval + generation + RAG metric suite
-- `src/multimodal_ocr.py`
-  - OCR record extraction using `ollama run glm-ocr`
-- `src/multimodal_vision.py`
-  - Vision-derived retrieval records using `qwen3.5:4b`
-- `src/multimodal_asset_images.py`
-  - Converts multimodal assets to image inputs (including CSV-to-PNG rendering)
-
-### New scripts
-
-- `scripts/build_multimodal_eval_set.py`
-- `scripts/run_multimodal_pipeline.py`
-
-### New tutorial notebooks
-
-- `notebooks/05_multimodal_rag_legal.ipynb`
-- `notebooks/06_multimodal_ocr_vision_rag.ipynb`
-
-### Multimodal pipeline run command
-
-```bash
-source .venv/bin/activate
-python scripts/run_multimodal_pipeline.py
-```
-
-Optional judge override (example):
-
-```bash
-python scripts/run_multimodal_pipeline.py --judge-model granite4.1:8b
-```
-
-Optional OCR / vision overrides:
-
-```bash
-python scripts/run_multimodal_pipeline.py \
-  --ocr-model glm-ocr:latest \
-  --vision-model qwen3.5:4b
-```
-
-Example generation-system selection:
-
-```bash
-python scripts/run_multimodal_pipeline.py \
-  --generation-systems multimodal_hybrid multimodal_crag multimodal_ocr_hybrid multimodal_vision_hybrid
-```
-
-### Multimodal execution outputs
-
-- `artifacts/eval_results/multimodal_retrieval_*.json` (generated)
-- `artifacts/eval_results/multimodal_generation_*.json` (generated)
-- `artifacts/eval_results/multimodal_summary.json` (generated; `n_queries=23`)
-- `artifacts/eval_results/multimodal_crag_traces.json` (generated)
-
-Observed highlights:
-- Sparse multimodal retrieval variants outperform dense-only multimodal retrieval in this run.
-- `multimodal_ocr_hybrid` yields the strongest multimodal faithfulness score.
-- CRAG slightly improves multimodal faithfulness versus plain multimodal hybrid.
-
-## Optional Advanced Addendum: Unsloth + PEFT + TRL
-
-This branch adds an **optional generation-adaptation stage** and does not
-replace the existing Ollama-first GraphRAG pipeline.
-
-### Why optional?
-
-- Fine-tuning is useful only when retrieval is already strong and generation quality
-  is the main bottleneck.
-- It adds training complexity and hardware/runtime requirements.
-- Keeping it optional preserves a clean baseline path for all users.
-
-### What is added?
-
-- `src/finetune_data.py`
-  - Real-data legal SFT example generation (continuation-style)
-- `src/finetune_trainer.py`
-  - Unsloth + PEFT + TRL training utilities
-- `src/finetune_inference.py`
-  - HF base/adapter loading and generation helpers
-- `scripts/train_legal_adapter.py`
-  - Reproducible adapter training CLI
-- `scripts/evaluate_legal_adapter.py`
-  - Base-vs-adapter evaluation with existing metric suite
-- `notebooks/07_unsloth_peft_trl_legal_domain_adaptation.ipynb`
-  - Zero-to-hero tutorial for this advanced stage
-
-Runtime default for this optional stage:
-- `src.config.FineTuneConfig.base_model` defaults to `unsloth/qwen3-0.6b-unsloth-bnb-4bit`.
-- You can override with `--base-model` in `scripts/train_legal_adapter.py`.
-
-### Run commands (optional)
-
-```bash
-source .venv/bin/activate
-uv sync --extra finetune
-python scripts/train_legal_adapter.py --output-dir artifacts/finetune/adapter_qwen3_legal
-python scripts/evaluate_legal_adapter.py --adapter-dir artifacts/finetune/adapter_qwen3_legal --n-queries 8
-```
-
-### Optional-stage execution outputs
-
-- `artifacts/finetune/adapter_qwen3_legal/dataset_manifest.json` (generated)
-- `artifacts/finetune/adapter_qwen3_legal/training_manifest.json` (generated; backend=`unsloth`, train loss=`10.8259`, runtime=`44.03s`)
-- `artifacts/eval_results/generation_hf_base_legal.json` (generated)
-- `artifacts/eval_results/generation_hf_adapter_legal.json` (generated)
-- `artifacts/eval_results/summary_hf_adapter_vs_base.json` (generated; `n_queries=8`)
-
-### Documentation sources used for this stage
-
-- Unsloth requirements and fine-tuning docs:
-  - https://unsloth.ai/docs/get-started/fine-tuning-for-beginners/unsloth-requirements
-  - https://unsloth.ai/docs/get-started/fine-tuning-llms-guide/lora-hyperparameters-guide
-- TRL docs:
-  - https://huggingface.co/docs/trl/sft_trainer
-  - https://huggingface.co/docs/trl/peft_integration
-- PEFT docs:
-  - https://huggingface.co/docs/peft/quicktour
+- LexGLUE dataset card (SCOTUS/EUR-Lex task descriptions): https://huggingface.co/datasets/coastalcph/lex_glue
+- Ollama API docs (`/api` and `/api/embed`): https://docs.ollama.com/api
+- LangGraph graph API (`StateGraph`, `START`, `END`): https://docs.langchain.com/oss/python/langgraph/graph-api
+- FAISS `IndexFlatIP` reference: https://faiss.ai/cpp_api/struct/structfaiss_1_1IndexFlatIP.html
+- TRL `SFTTrainer`: https://huggingface.co/docs/trl/v0.21.0/en/sft_trainer
+- PEFT quicktour (`LoraConfig`, `get_peft_model`): https://huggingface.co/docs/peft/v0.6.1/en/quicktour
+- Unsloth docs: https://unsloth.ai/docs
+- RAG metric taxonomy reference (faithfulness/context precision/recall/relevancy): https://docs.ragas.io/en/v0.1.21/concepts/metrics/
