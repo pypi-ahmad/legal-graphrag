@@ -1,0 +1,68 @@
+[project]
+name = "legal-graphrag"
+version = "0.1.0"
+description = "Tutorial-first GraphRAG and Agentic RAG system over real legal documents (SCOTUS + EUR-Lex from lex_glue), using local Ollama models"
+readme = "README.md"
+requires-python = "==3.12.10"
+dependencies = [
+  # ── Core data + ML ──────────────────────────────────────────────────────────
+  "datasets>=3.6.0",
+  "numpy>=1.26.4",
+  "pandas>=2.2.3",
+  "scikit-learn>=1.5.0",
+  # ── HuggingFace evaluation (BERTScore) ──────────────────────────────────────
+  "bert-score>=0.3.13",
+  # ── Generation-eval packages (rule-based) ───────────────────────────────────
+  "nltk>=3.9.1",
+  "rouge-score>=0.1.2",
+  "sacrebleu>=2.4.3",
+  # ── LLM / embeddings via local Ollama ──────────────────────────────────────
+  "ollama>=0.4.8",
+  # ── Vector search ───────────────────────────────────────────────────────────
+  "faiss-cpu>=1.11.0",
+  # ── Sparse / keyword retrieval ──────────────────────────────────────────────
+  "rank-bm25>=0.2.2",
+  # ── Knowledge graph ─────────────────────────────────────────────────────────
+  "networkx>=3.3",
+  "python-louvain>=0.16",
+  # ── Agentic flow (LangGraph) ────────────────────────────────────────────────
+  "langgraph>=0.2.40",
+  "langchain-core>=0.3.0",
+  # ── Visualisation + interactivity ───────────────────────────────────────────
+  "matplotlib>=3.10.3",
+  "ipykernel>=6.29.5",
+  "notebook>=7.4.3",
+  # ── Progress / logging / typing ──────────────────────────────────────────────
+  "tqdm>=4.67.1",
+  "loguru>=0.7.3",
+  "pydantic>=2.11.0",
+  "pydantic-settings>=2.6.0",
+  "python-dotenv>=1.1.0",
+]
+
+[project.optional-dependencies]
+docs = [
+  "mkdocs>=1.6.0",
+  "mkdocs-material>=9.5.0",
+]
+finetune = [
+  # Optional advanced stage: local adapter fine-tuning
+  "unsloth>=2026.3.18",
+  "peft>=0.17.0",
+  "trl>=0.24.0,<=0.24.0",
+  "transformers>=4.57.0",
+  "accelerate>=1.10.0",
+  "bitsandbytes>=0.46.0",
+  "sentencepiece>=0.2.0",
+  "torch>=2.6.0",
+]
+dev = [
+  "pytest>=8.0.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
