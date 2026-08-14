@@ -279,3 +279,5 @@ Official sources used for definitions and implementation alignment:
 - PEFT quicktour (`LoraConfig`, `get_peft_model`): https://huggingface.co/docs/peft/v0.6.1/en/quicktour
 - Unsloth docs: https://unsloth.ai/docs
 - RAG metric taxonomy reference (faithfulness/context precision/recall/relevancy): https://docs.ragas.io/en/v0.1.21/concepts/metrics/
+
+<p align="center">Made with ❤️ by Ahmad Mujtaba</p>
